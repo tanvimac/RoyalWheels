@@ -1,0 +1,92 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-definition plugin="workflow-job">
+  <actions>
+    <org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobAction plugin="pipeline-model-definition"/>
+    <org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobPropertyTrackerAction plugin="pipeline-model-definition">
+      <jobProperties/>
+      <triggers/>
+      <parameters/>
+      <options/>
+    </org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobPropertyTrackerAction>
+  </actions>
+  <description>Automated CI/CD Pipeline for RoyalWheels Vehicle Rental Platform — Tests, Docker Container Builds, Database Migrations, and Production Deployment.</description>
+  <keepDependencies>false</keepDependencies>
+  <properties/>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps">
+    <script>pipeline {
+  agent any
+
+  stages {
+    stage('1. Checkout Source') {
+      steps {
+        sh '''
+          echo "Cloning latest code from GitHub..."
+          if [ ! -d "repo" ]; then
+            git clone https://github.com/mukundkhandelwal463/RoyalWheels.git repo
+          fi
+          cd repo
+          git fetch origin master
+          git checkout master
+          git pull origin master
+          echo "[SUCCESS] Checked out commit: $(git rev-parse --short HEAD)"
+        '''
+      }
+    }
+
+    stage('2. Automated Testing') {
+      steps {
+        sh '''
+          echo "Running Django unit test suite..."
+          docker run --rm -e DJANGO_SECRET_KEY="test" -e DJANGO_DEBUG="True" royalwheels:prod python manage.py test app
+          echo "[SUCCESS] All unit tests passed!"
+        '''
+      }
+    }
+
+    stage('3. Build Docker Image') {
+      steps {
+        sh '''
+          echo "Building production container image..."
+          cd repo
+          docker build -t royalwheels:prod .
+          echo "[SUCCESS] Container image royalwheels:prod built!"
+        '''
+      }
+    }
+
+    stage('4. Production Deployment') {
+      steps {
+        sh '''
+          echo "Deploying containers and running migrations..."
+          cd /home/ubuntu/royalwheels
+          APP_IMAGE=royalwheels:prod docker compose -f docker-compose.prod.yml up -d --remove-orphans
+          docker compose -f docker-compose.prod.yml exec -T web python manage.py migrate --noinput
+          docker compose -f docker-compose.prod.yml exec -T web python manage.py collectstatic --noinput
+          echo "[SUCCESS] Deployment complete!"
+        '''
+      }
+    }
+
+    stage('5. Verify Health Check') {
+      steps {
+        sh '''
+          echo "Verifying service availability at /healthz/..."
+          curl --retry 5 --retry-delay 3 --retry-connrefused -f "http://13.127.65.173/healthz/"
+          echo ""
+          echo "✅ [SUCCESS] RoyalWheels is healthy and live at http://13.127.65.173"
+        '''
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "RoyalWheels CI/CD Pipeline execution finished."
+    }
+  }
+}</script>
+    <sandbox>true</sandbox>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+</flow-definition>

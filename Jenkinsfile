@@ -2,7 +2,7 @@ pipeline {
   agent any
 
   environment {
-    EC2_HOST = '16.4.56.220'
+    EC2_HOST = '13.127.65.173'
     EC2_USER = 'ubuntu'
     SSH_KEY = '/var/jenkins_home/.ssh/royalwheels-key.pem'
     IMAGE_NAME = 'royalwheels:prod'

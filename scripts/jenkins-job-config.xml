@@ -1,0 +1,62 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<project>
+  <actions/>
+  <description>Automated CI/CD Pipeline for RoyalWheels Vehicle Rental Platform — Tests, Docker Container Builds, Database Migrations, and Production Deployment.</description>
+  <keepDependencies>false</keepDependencies>
+  <properties/>
+  <scm class="hudson.scm.NullSCM"/>
+  <canRoam>true</canRoam>
+  <disabled>false</disabled>
+  <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>
+  <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>
+  <triggers/>
+  <concurrentBuild>false</concurrentBuild>
+  <builders>
+    <hudson.tasks.Shell>
+      <command>set -e
+echo "=================================================="
+echo "  STAGE 1: CHECKOUT SOURCE CODE                   "
+echo "=================================================="
+if [ ! -d "repo" ]; then
+  git clone https://github.com/mukundkhandelwal463/RoyalWheels.git repo
+fi
+cd repo
+git fetch origin master
+git checkout master
+git pull origin master
+echo "[SUCCESS] Checked out commit: $(git rev-parse --short HEAD)"
+
+echo "=================================================="
+echo "  STAGE 2: AUTOMATED TESTING (DJANGO TEST SUITE)  "
+echo "=================================================="
+docker run --rm -e DJANGO_SECRET_KEY="test" -e DJANGO_DEBUG="True" royalwheels:prod python manage.py test app
+echo "[SUCCESS] All automated unit tests passed!"
+
+echo "=================================================="
+echo "  STAGE 3: DOCKER CONTAINER IMAGE BUILD           "
+echo "=================================================="
+docker build -t royalwheels:prod .
+echo "[SUCCESS] Production Docker container royalwheels:prod built successfully!"
+
+echo "=================================================="
+echo "  STAGE 4: DEPLOY TO PRODUCTION (DOCKER COMPOSE)  "
+echo "=================================================="
+cd /home/ubuntu/royalwheels
+APP_IMAGE=royalwheels:prod docker compose -f docker-compose.prod.yml up -d --remove-orphans
+docker compose -f docker-compose.prod.yml exec -T web python manage.py migrate --noinput
+docker compose -f docker-compose.prod.yml exec -T web python manage.py collectstatic --noinput
+echo "[SUCCESS] Production containers refreshed and migrations applied!"
+
+echo "=================================================="
+echo "  STAGE 5: VERIFY DEPLOYMENT HEALTH CHECK         "
+echo "=================================================="
+curl --retry 5 --retry-delay 3 --retry-connrefused -f "http://16.4.56.220/healthz/"
+echo ""
+echo "✅ [DEPLOYMENT COMPLETE] RoyalWheels is healthy and live at http://16.4.56.220"
+</command>
+      <configuredLocalRules/>
+    </hudson.tasks.Shell>
+  </builders>
+  <publishers/>
+  <buildWrappers/>
+</project>
