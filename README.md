@@ -274,8 +274,3 @@ for sample values.
 
 ---
 
-## 👨‍💻 Author
-
-Mukund Khandelwal
-
-GitHub: https://github.com/mukundkhandelwal463
